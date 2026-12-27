@@ -1,5 +1,5 @@
 import { credentials } from "./signature.mjs";
-import { BUTTON, reply } from "./status.mjs";
+import { BUTTON, LATEST, reply } from "./status.mjs";
 
 const HOOK = "https://codex-reset-status-fermepz.fermepz.workers.dev/telegram";
 
@@ -35,15 +35,19 @@ export async function setup(env, post = fetch, log = console.log) {
     log("ED25519_PUBLIC_KEY=" + publicKey);
     await api("setWebhook", {url: HOOK, secret_token: signature, allowed_updates: ["message"],
       max_connections: 3, drop_pending_updates: false});
-    await api("setMyCommands", {scope: {type: "chat", chat_id: Number(chat)},
-      commands: [{command: "status", description: "Сколько осталось до сброса лимитов Codex"}]});
   }
   const info = await api("getWebhookInfo");
   if (info.url !== HOOK) throw Error("Wrong webhook");
+  if (mode === "enable" || mode === "keyboard") {
+    await api("setMyCommands", {scope: {type: "chat", chat_id: Number(chat)},
+      commands: [{command: "status", description: "Сколько осталось до сброса лимитов Codex"},
+                 {command: "latest", description: "Последнее объявление Tibo с переводом"}]});
+  }
   log("Webhook OK. Pending updates:", Number(info.pending_update_count));
   if (info.last_error_date) log("Last webhook error time:", Number(info.last_error_date));
   if (mode === "keyboard") {
-    const {method, ...body} = reply(chat, "Кнопка «" + BUTTON + "» подключена. Нажмите её или отправьте /status.");
+    const {method, ...body} = reply(chat, "Теперь можно прочитать последнее объявление Tibo с переводом.\n\n" +
+      BUTTON + " — /status\n" + LATEST + " — /latest");
     await api(method, body);
     log("Keyboard sent");
   }

@@ -14,13 +14,14 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request, urlopen
 from xml.etree.ElementTree import ParseError
 
 from announcements import read_feed
+from latest import update_latest, translation_due
 from storage import BranchStore, FileStore
 from tracker import Rejected, Uncertain, deliver, empty_state, ingest
 
 RSS = "https://nitter.mizuki.st/thsottiaux/with_replies/rss"
 LIMIT = 4 * 1024 * 1024
 KEYBOARD = {
-    "keyboard": [[{"text": "⏳ До сброса лимитов"}]],
+    "keyboard": [[{"text": "⏳ До сброса лимитов"}, {"text": "📢 Последнее объявление"}]],
     "is_persistent": True,
     "resize_keyboard": True,
     "one_time_keyboard": False,
@@ -106,7 +107,12 @@ def run(mode, store, clock=lambda: datetime.now(UTC)):
     now = clock()
     print(f"Публикаций автора — {len(posts or [])}")
     ingest(state, posts, now)
+    if not preview:
+        update_latest(state, posts, now)
     ok = deliver(state, now, send, save)
+    if not preview and translation_due(state, now) and os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            print("translate=true", file=output)
     if not ok:
         print("Ошибка доставки. Проверьте конфигурацию и состояние.")
     return ok and bool(posts)

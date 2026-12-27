@@ -159,6 +159,7 @@ class NetworkTests(unittest.TestCase):
         self.assertTrue(keyboard["is_persistent"])
         self.assertFalse(keyboard["one_time_keyboard"])
         self.assertEqual(keyboard["keyboard"][0][0]["text"], "⏳ До сброса лимитов")
+        self.assertEqual(keyboard["keyboard"][0][1]["text"], "📢 Последнее объявление")
 
     @patch("bot.time.sleep")
     @patch("bot.build_opener")

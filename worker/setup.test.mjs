@@ -24,6 +24,8 @@ test("Telegram registration, Ed25519 authorization and chat keyboard work togeth
   await setup({...env, MODE: "keyboard"}, api, log);
   assert.equal(commands.scope.chat_id, 123456789);
   assert.equal(commands.commands[0].command, "status");
+  assert.equal(commands.commands[1].command, "latest");
+  assert.equal(keyboard.reply_markup.keyboard[0][1].text, "📢 Последнее объявление");
   assert.equal(keyboard.chat_id, env.TELEGRAM_CHAT_ID);
   assert.equal(registration.drop_pending_updates, false);
   for (const secret of [env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID, registration.secret_token])

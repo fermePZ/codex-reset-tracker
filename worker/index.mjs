@@ -1,4 +1,4 @@
-import { isCommand, reply, status } from "./status.mjs";
+import { isCommand, latest, latestPage, reply, status } from "./status.mjs";
 
 const STATE = "https://raw.githubusercontent.com/fermePZ/codex-reset-tracker/tracker-state/state.json";
 const FALLBACK = "https://api.github.com/repos/fermePZ/codex-reset-tracker/contents/state.json?ref=tracker-state";
@@ -11,7 +11,7 @@ async function authorized(publicKey, signature, chatId) {
   return crypto.subtle.verify("Ed25519", key, bytes(signature), encoder.encode("codex-status/v1/" + chatId));
 }
 
-export async function readStatus(get = (url, opts) => fetch(url, opts), clock = Date.now) {
+export async function readStatus(get = (url, opts) => fetch(url, opts), clock = Date.now, page = 0) {
   for (const url of [STATE + "?minute=" + Math.floor(clock()/60000), FALLBACK]) {
     try {
       const result = await get(url, {
@@ -20,7 +20,7 @@ export async function readStatus(get = (url, opts) => fetch(url, opts), clock = 
       });
       if (!result.ok) continue;
       const state = await result.json();
-      return status(state, clock());
+      return page ? latest(state, page) : status(state, clock());
     } catch { /* use the independent GitHub endpoint */ }
   }
   return "Не удалось получить данные о сбросах. Попробуйте ещё раз через минуту.";
@@ -40,7 +40,8 @@ export async function handle(request, env, read = readStatus) {
   if (!Number.isSafeInteger(chatId) || typeof message.text !== "string" || !isCommand(message)
       || !(await authorized(env.PUBLIC_KEY, secret, chatId)))
     return new Response(null, {status: 204});
-  return Response.json(reply(chatId, await read()), { headers: { "Cache-Control": "no-store" } });
+  const text = await read(undefined, undefined, latestPage(message.text.trim()));
+  return Response.json(reply(chatId, text), { headers: { "Cache-Control": "no-store" } });
 }
 
 export default { fetch: (request, env) => handle(request, env) };

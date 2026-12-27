@@ -1,8 +1,9 @@
-"""Read only Tibo's own RSS titles, never quoted or embedded HTML."""
+"""Keep title-based alert detection separate from the author's full RSS text."""
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from html.parser import HTMLParser
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
@@ -14,6 +15,48 @@ class Post:
     id: str
     published: datetime
     text: str
+    original: str = ""
+
+
+class AuthorText(HTMLParser):
+    """Nitter appends quotes, cards and media after the author's paragraphs."""
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+        self.stopped = False
+        self.in_paragraph = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"blockquote", "hr", "footer", "script", "style", "figure", "aside"}:
+            self.stopped = True
+        elif tag == "p":
+            self.in_paragraph = True
+        elif tag == "br" and self.in_paragraph:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag == "p" and not self.stopped:
+            self.parts.append("\n\n")
+            self.in_paragraph = False
+
+    def handle_data(self, data):
+        if self.in_paragraph and not self.stopped:
+            self.parts.append(data)
+
+
+def original_text(item, title):
+    body = item.findtext("{*}encoded") or item.findtext("description") or ""
+    parser = AuthorText()
+    try:
+        parser.feed(re.sub(r"(<br\s*/?>)\r?\n", r"\1", body, flags=re.I))
+        parser.close()
+    except ValueError:
+        return title
+    text = "".join(parser.parts).strip()
+    text = re.sub(r"^(?:R to @\w+|Pinned):\s*", "", text, flags=re.I)
+    if not text or (title.startswith(" ".join(text.split())) and len(title) > len(text)):
+        return title
+    return text
 
 
 @dataclass(frozen=True)
@@ -40,7 +83,7 @@ def read_feed(data):
             if not match or not published.tzinfo:
                 continue
             title = re.sub(r"^(?:R to @\w+|Pinned):\s*", "", title, flags=re.I)
-            posts[match[1]] = Post(match[1], published.astimezone(UTC), title)
+            posts[match[1]] = Post(match[1], published.astimezone(UTC), title, original_text(item, title))
         except (ValueError, TypeError, OverflowError):
             continue
     if not posts:

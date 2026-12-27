@@ -1,6 +1,7 @@
 export const BUTTON = "⏳ До сброса лимитов";
+export const LATEST = "📢 Последнее объявление";
 export const KEYBOARD = {
-  keyboard: [[{ text: BUTTON }]],
+  keyboard: [[{ text: BUTTON }, { text: LATEST }]],
   resize_keyboard: true, is_persistent: true, one_time_keyboard: false,
 };
 export const EMPTY = "Следующий сброс лимитов пока не объявлен";
@@ -10,13 +11,47 @@ const PREFIX = { exact: "Объявленное время", deadline: "Не п�
 
 export function isCommand(message) {
   const text = message?.text?.trim();
-  return text === BUTTON || text === "/status" || text === "/start";
+  return text === BUTTON || text === "/status" || text === "/start" || latestPage(text) !== 0;
 }
 
-function dateTime(instant) {
+export function latestPage(text) {
+  if (text === LATEST || text === "/latest") return 1;
+  const match = /^\/latest_([1-9]\d{0,3})$/.exec(text);
+  return match ? Number(match[1]) : 0;
+}
+
+function dateTime(instant, seconds = false) {
   const date = new Date(instant + 5 * 3600000);
-  const time = date.toISOString().slice(11, date.getUTCSeconds() ? 19 : 16);
+  const time = date.toISOString().slice(11, seconds || date.getUTCSeconds() ? 19 : 16);
   return [date.getUTCDate(), MONTHS[date.getUTCMonth()], date.getUTCFullYear() + ",", time, "UTC+5"].join(" ");
+}
+
+export function latest(state, page = 1) {
+  if (state?.version !== 1) throw Error("Invalid state");
+  const item = state.latest;
+  if (!item) return "Объявлений о сбросе лимитов Codex пока нет.";
+  if (!/^\d{1,22}$/.test(item.post) || !Number.isFinite(Date.parse(item.published)) ||
+      typeof item.original !== "string" || !item.original.trim()) throw Error("Invalid announcement");
+  const header = LATEST + " · @thsottiaux\n" + dateTime(Date.parse(item.published), true);
+  const url = "https://x.com/thsottiaux/status/" + item.post;
+  const body = "Оригинал\n" + item.original + "\n\n" +
+    (item.translation?.trim() ? "Перевод\n" + item.translation : "Перевод пока недоступен.");
+  if ((header + body + url).length + 4 <= 4096) return [header, body, url].join("\n\n");
+  // Telegram allows one method per webhook response. Page long posts without dropping text.
+  const pages = [];
+  for (let start = 0; start < body.length;) {
+    let end = Math.min(start + 3800, body.length);
+    if (end < body.length) {
+      const space = Math.max(body.lastIndexOf(" ", end), body.lastIndexOf("\n", end));
+      if (space > start + 3000) end = space + 1;
+      else if (/[\uD800-\uDBFF]/.test(body[end - 1])) end--;
+    }
+    pages.push(body.slice(start, end));
+    start = end;
+  }
+  if (page > pages.length) page = 1;
+  const next = page < pages.length ? "\n\nЧитать дальше → /latest_" + (page + 1) : "";
+  return [header + " · " + page + "/" + pages.length, pages[page-1], url].join("\n\n") + next;
 }
 
 function countdown(delta) {

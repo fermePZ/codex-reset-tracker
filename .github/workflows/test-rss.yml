@@ -2,6 +2,11 @@ name: Test Tibo RSS
 
 on:
   workflow_dispatch:
+    inputs:
+      translation:
+        description: Проверить загрузку модели и перевод контрольной фразы
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -9,10 +14,19 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Check RSS feed
         run: python3 bot.py preview
+      - name: Translate without Telegram credentials or state writes
+        if: inputs.translation
+        run: |
+          python3 - <<'PY'
+          from translate import translate
+          result = translate("Codex limits reset tomorrow at 4pm PDT for Pro and Plus.")
+          assert "16:00" in result and "PDT" in result
+          print(result)
+          PY
