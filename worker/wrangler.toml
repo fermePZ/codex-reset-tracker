@@ -4,5 +4,8 @@ compatibility_date = "2026-01-01"
 workers_dev = true
 preview_urls = false
 
+[vars]
+PUBLIC_KEY = "302a300506032b65700321004ffb170b757a705d8c1b974bf6d6d0a09137e8e9b7ee5fd24b14fc01526ccdeb"
+
 [observability]
 enabled = false
