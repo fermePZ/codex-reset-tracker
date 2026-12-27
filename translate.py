@@ -8,12 +8,17 @@ import tempfile
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
+from http.client import HTTPException
 
 from latest import translation_due
 from storage import BranchStore, FileStore
 
-MODEL_URL = "https://argos-net.com/v1/translate-en_ru-1_9.argosmodel"
+MODEL_URLS = (
+    "https://huggingface.co/shethjenil/argostranslate/resolve/"
+    "dbf229d6675e9ea11aeeb364a8d55fc81418d531/translate-en_ru.argosmodel",
+    "https://argos-net.com/v1/translate-en_ru-1_9.argosmodel",
+)
 MODEL_HASH = "591d743ae103752b88ffc38785c50421320f4eff93c8967e0d3d2e14d4e27811"
 # Exact sentence matches only. Do not reuse a translation if a time or plan changes.
 REVIEWED = {
@@ -61,6 +66,24 @@ def polish(text):
     return text[:1].upper() + text[1:]
 
 
+def download_model(archive):
+    for url in MODEL_URLS:
+        digest = hashlib.sha256()
+        try:
+            request = Request(url, headers={"User-Agent": "CodexResetTracker/1.0"})
+            with urlopen(request, timeout=30) as response, archive.open("wb") as target:
+                while chunk := response.read(1024 * 1024):
+                    if target.tell() + len(chunk) > 200_000_000:
+                        break
+                    digest.update(chunk)
+                    target.write(chunk)
+            if digest.hexdigest() == MODEL_HASH:
+                return
+        except (OSError, HTTPException):
+            continue
+    raise ValueError("No verified translation model available")
+
+
 def load_model(directory):
     try:
         import ctranslate2
@@ -74,10 +97,7 @@ def load_model(directory):
         import ctranslate2
         import sentencepiece
     archive = directory / "model.zip"
-    with urlopen(MODEL_URL, timeout=30) as response:
-        archive.write_bytes(response.read(100_000_000))
-    if hashlib.sha256(archive.read_bytes()).hexdigest() != MODEL_HASH:
-        raise ValueError("Model checksum mismatch")
+    download_model(archive)
     with zipfile.ZipFile(archive) as package:
         package.extractall(directory)
     return engine(directory / "translate-en_ru-1_9", ctranslate2, sentencepiece)

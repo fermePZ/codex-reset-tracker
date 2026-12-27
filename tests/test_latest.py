@@ -1,3 +1,5 @@
+import hashlib
+import io
 import tempfile
 import unittest
 from datetime import datetime, timedelta
@@ -9,7 +11,7 @@ from announcements import Post, read_feed
 from latest import relevant, translation_due, update_latest
 from storage import FileStore
 from tracker import empty_state
-from translate import translate, update_translation
+from translate import download_model, translate, update_translation
 
 NOW = datetime.fromisoformat("2026-12-27T10:00:00Z")
 OLD = NOW - timedelta(days=14)
@@ -18,6 +20,18 @@ TEXT = ("Plus reset got a bit stuck, but done now. Tomorrow there is another one
 
 
 class LatestTests(unittest.TestCase):
+    @patch("translate.urlopen")
+    def test_model_integrity_and_fallback(self, open_url):
+        data = b"model" * 250000
+        with tempfile.TemporaryDirectory() as temp, patch("translate.MODEL_HASH", hashlib.sha256(data).hexdigest()):
+            target = Path(temp) / "model.zip"
+            open_url.side_effect = [io.BytesIO(b"short"), io.BytesIO(data)]
+            download_model(target)
+            self.assertEqual(target.read_bytes(), data)
+            open_url.side_effect = [TimeoutError, io.BytesIO(data[:-1])]
+            with self.assertRaises(ValueError):
+                download_model(target)
+
     def test_long_reply_and_no_quoted_content(self):
         data = b"""<rss><channel><item>
             <title>R to @someone: New timing...</title>
