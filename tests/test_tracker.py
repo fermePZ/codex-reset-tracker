@@ -1,4 +1,5 @@
 import io
+import json
 import socket
 import subprocess
 import tempfile
@@ -154,6 +155,10 @@ class NetworkTests(unittest.TestCase):
         payload = parse_qs(request.call_args.args[0].data.decode())
         self.assertEqual(payload["chat_id"], ["12345"])
         self.assertEqual(payload["text"], ["Сброс Plus"])
+        keyboard = json.loads(payload["reply_markup"][0])
+        self.assertTrue(keyboard["is_persistent"])
+        self.assertFalse(keyboard["one_time_keyboard"])
+        self.assertEqual(keyboard["keyboard"][0][0]["text"], "⏳ До сброса лимитов")
 
     @patch("bot.time.sleep")
     @patch("bot.build_opener")

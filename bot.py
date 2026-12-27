@@ -19,6 +19,12 @@ from tracker import Rejected, Uncertain, deliver, empty_state, ingest
 
 RSS = "https://nitter.mizuki.st/thsottiaux/with_replies/rss"
 LIMIT = 4 * 1024 * 1024
+KEYBOARD = {
+    "keyboard": [[{"text": "⏳ До сброса лимитов"}]],
+    "is_persistent": True,
+    "resize_keyboard": True,
+    "one_time_keyboard": False,
+}
 
 
 def fetch():
@@ -49,7 +55,8 @@ def telegram():
     opener = build_opener(NoRedirect)
 
     def send(text):
-        data = urlencode({"chat_id": chat, "text": text, "disable_web_page_preview": "true"}).encode()
+        data = urlencode({"chat_id": chat, "text": text, "disable_web_page_preview": "true",
+                          "reply_markup": json.dumps(KEYBOARD)}).encode()
         request = Request(f"https://api.telegram.org/bot{token}/sendMessage", data=data)
         for attempt in range(3):
             try:

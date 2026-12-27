@@ -4,3 +4,6 @@ state.json
 state.tmp
 .venv/
 .env
+.wrangler/
+.dev.vars*
+node_modules/

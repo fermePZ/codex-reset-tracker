@@ -1,0 +1,36 @@
+name: Telegram Status
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        description: 'Проверка, настройка webhook или повторная отправка клавиатуры'
+        required: true
+        default: check
+        options: [check, verifier, enable, keyboard]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-status-setup
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: node --test worker/*.test.mjs
+      - run: python3 -m unittest discover -s tests
+      - name: Configure Telegram status
+        env:
+          MODE: ${{ inputs.mode }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 -m worker.setup "$MODE"
