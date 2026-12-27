@@ -160,7 +160,10 @@ class NetworkTests(unittest.TestCase):
     def test_telegram_throttling(self, opener, sleep):
         err = HTTPError("url", 429, "", {}, io.BytesIO(b'{"parameters":{"retry_after":2}}'))
         opener.return_value.open.side_effect = [err, io.BytesIO(b'{"ok":true}')]
-        bot.telegram()("Тест")
+        log = io.StringIO()
+        with redirect_stdout(log):
+            bot.telegram()("Тест")
+        self.assertIn("HTTP 429", log.getvalue())
         sleep.assert_called_once_with(2)
 
     @patch("sys.argv", ["bot.py", "test"])
