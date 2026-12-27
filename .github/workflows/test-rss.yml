@@ -1,0 +1,25 @@
+name: Test Tibo RSS
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check RSS feed
+        run: |
+          curl -fLsS --max-time 30 \
+            "https://nitter.mizuki.st/thsottiaux/with_replies/rss" \
+            -o feed.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("feed.xml").getroot()
+          items = root.findall("./channel/item")
+          assert items, "RSS feed is empty"
+          print("Posts found:", len(items))
+          for item in items[:5]:
+              print(item.findtext("title"))
+              print(item.findtext("pubDate"))
+              print(item.findtext("link"))
+          PY
