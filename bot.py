@@ -2,11 +2,13 @@
 import argparse
 import json
 import os
+import socket
+import ssl
 import sys
 import time
 from datetime import UTC, datetime
 from http.client import HTTPException
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import build_opener, HTTPRedirectHandler, Request, urlopen
 from xml.etree.ElementTree import ParseError
@@ -57,6 +59,7 @@ def telegram():
                     raise Rejected()
                 return
             except HTTPError as err:
+                print("Telegram error HTTP", err.code)
                 if err.code != 429 or attempt == 2:
                     if 500 <= err.code < 600:
                         raise Uncertain() from None
@@ -68,7 +71,16 @@ def telegram():
                 if delay > 30:
                     raise Rejected() from None
                 time.sleep(max(1, delay))
-            except (OSError, ValueError, HTTPException, AttributeError):
+            except URLError as err:
+                print("Telegram error at connection:", type(err.reason).__name__)
+                if isinstance(err.reason, (socket.gaierror, ConnectionRefusedError, ssl.SSLCertVerificationError)):
+                    if attempt == 2:
+                        raise Rejected() from None
+                    time.sleep(2 ** (attempt + 1))
+                    continue
+                raise Uncertain() from None
+            except (OSError, ValueError, HTTPException, AttributeError) as err:
+                print("Telegram error during response:", type(err).__name__)
                 raise Uncertain() from None
 
     return send

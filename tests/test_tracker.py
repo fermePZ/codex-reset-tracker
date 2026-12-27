@@ -1,4 +1,5 @@
 import io
+import socket
 import subprocess
 import tempfile
 import unittest
@@ -171,6 +172,17 @@ class NetworkTests(unittest.TestCase):
             self.assertEqual(bot.main(), 1)
         self.assertNotIn("fake-secret", log.getvalue())
         self.assertNotIn("12345", log.getvalue())
+
+    @patch("bot.time.sleep")
+    @patch("bot.build_opener")
+    def test_connection_retry(self, opener, sleep):
+        open_url = opener.return_value.open
+        open_url.side_effect = [URLError(socket.gaierror()), URLError(ConnectionRefusedError()),
+                                io.BytesIO(b'{"ok":true}')]
+        with redirect_stdout(io.StringIO()):
+            bot.telegram()("Тест")
+        self.assertEqual(open_url.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
 
     @patch("bot.time.sleep")
     @patch("bot.urlopen")
