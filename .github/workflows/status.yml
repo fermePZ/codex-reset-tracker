@@ -8,7 +8,7 @@ on:
         description: 'Проверка, настройка webhook или повторная отправка клавиатуры'
         required: true
         default: check
-        options: [check, verifier, enable, keyboard]
+        options: [check, enable, keyboard]
 
 permissions:
   contents: read
@@ -33,4 +33,4 @@ jobs:
           MODE: ${{ inputs.mode }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python3 -m worker.setup "$MODE"
+        run: node worker/setup.mjs

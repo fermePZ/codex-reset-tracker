@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BUTTON, EMPTY, KEYBOARD, status } from "./status.mjs";
-import { handle, readStatus, verifier } from "./index.mjs";
+import { handle, readStatus } from "./index.mjs";
+import { credentials } from "./signature.mjs";
 
 const now = Date.parse("2026-12-27T11:15:00Z");
 const base = {
@@ -57,7 +58,7 @@ test("uses time after fetching, handles GitHub failure without saying there is n
   assert.match(await readStatus(async () => Response.json({})), /Не удалось/);
 });
 
-const key = "a".repeat(64);
+const { signature: key, publicKey: PUBLIC_KEY } = credentials("42");
 const request = (text, id = 42, secret = key) => new Request("https://example.org/telegram", {
   method: "POST",
   headers: {"X-Telegram-Bot-Api-Secret-Token": secret},
@@ -65,8 +66,8 @@ const request = (text, id = 42, secret = key) => new Request("https://example.or
 });
 
 test("wrong chat, bad secret and unrelated messages cannot trigger reads or replies", async () => {
-  const env = {VERIFIER: await verifier(key, 42)};
-  for (const req of [request("/status", 43), request(BUTTON, 42, "b".repeat(64)),
+  const env = {PUBLIC_KEY};
+  for (const req of [request("/status", 43), request(BUTTON, 42, "b".repeat(128)),
                      request("/status", 42, ""), request("/status_extra"), request("other")]) {
     const res = await handle(req, env, () => assert.fail());
     assert.ok([403, 204].includes(res.status));
@@ -77,7 +78,7 @@ test("wrong chat, bad secret and unrelated messages cannot trigger reads or repl
 test("both button and commands work on every call, even on a fresh instance", async () => {
   let reads = 0;
   for (const command of [BUTTON, "/status", "/start", BUTTON]) {
-    const res = await handle(request(command), {VERIFIER: await verifier(key, "42")},
+    const res = await handle(request(command), {PUBLIC_KEY},
       () => status(state(base), now + reads++ * 60000));
     const data = await res.json();
     assert.equal(data.chat_id, 42);
