@@ -1,0 +1,43 @@
+name: Codex Reset Tracker
+
+on:
+  schedule:
+    - cron: '2,7,12,17,22,27,32,37,42,47,52,57 * * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tracker.yml', '*.py', 'requirements.txt']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'preview — без отправки, test — тест Telegram, live — обычная проверка'
+        type: choice
+        required: true
+        default: preview
+        options: [preview, test, live]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: codex-reset-tracker
+  cancel-in-progress: false
+
+jobs:
+  track:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Run offline tests
+        run: python3 -m unittest discover -s tests
+      - name: Preview RSS
+        if: inputs.mode == 'preview'
+        run: python3 bot.py preview
+      - name: Poll or test Telegram
+        if: inputs.mode != 'preview'
+        env:
+          MODE: ${{ inputs.mode || 'live' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 bot.py "$MODE" --git-state

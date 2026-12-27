@@ -1,0 +1,2 @@
+# Linux runners use the system IANA timezone database.
+tzdata>=2024.1; sys_platform == "win32"
