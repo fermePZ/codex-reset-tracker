@@ -21,8 +21,10 @@
       "plans": "не указан",
       "post": "2137685978311720999",
       "published": "2026-12-28T23:03:48+00:00",
-      "sending": "news",
-      "sent": []
+      "sent": [
+        "news",
+        "soon"
+      ]
     }
   },
   "latest": {
