@@ -8,9 +8,9 @@
       "plans": "Plus",
       "post": "2136995950824673692",
       "published": "2026-12-27T01:21:52+00:00",
-      "sending": "due",
       "sent": [
-        "news"
+        "news",
+        "due"
       ]
     }
   },
